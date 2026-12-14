@@ -86,7 +86,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<section class="table-controls sticky z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4 bg-[#f8f8f8]">
+<section class="table-controls sticky z-30 flex flex-wrap items-center gap-x-4 gap-y-2">
   <label class="font-semibold" for="search-input">Search:</label>
   <input
     bind:value={searchQuery}

@@ -1,11 +1,6 @@
-:root {
-  // Fixed so sticky offsets can be pure CSS instead of measured in JS.
-  --nav-h: 3.5rem;
-}
-
 html {
   height: 100%;
-  font-size: clamp(15px, 0.85rem + 0.25vw, 22px);
+  font-size: clamp(15px, 0.75rem + 0.25vw, 24px);
 }
 
 body {
@@ -81,9 +76,15 @@ nav a {
   }
 }
 
+// Sticks to the viewport top now that the navbar scrolls away with the page.
+// Lifted off the page background so rows passing underneath stay distinct.
 .table-controls {
-  top: var(--nav-h);
+  top: 0;
   padding: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+  background: #ffffff;
+  border: 3px solid #e3d8d2;
+  box-shadow: 0 3px 12px -4px rgba(77, 57, 50, 0.4);
 }
 
 .script-table {
@@ -238,7 +239,7 @@ nav a {
 @media (min-width: 1024px) {
   .table-panel {
     overflow: auto;
-    max-height: calc(100dvh - var(--nav-h) - 7rem);
+    max-height: calc(100dvh - 10rem); // room for the sticky controls bar
     border: 3pt solid rgb(235, 227, 224);
     box-shadow: 0 10px 15px -3px rgb(212 212 216 / 1);
   }
@@ -248,7 +249,7 @@ nav a {
     // min/max width is its min/max width. Narrower viewports scroll the panel.
     table-layout: fixed;
     min-width: 150ch;
-    max-width: 210ch;
+    // max-width: 210ch;
     margin-inline: auto;
 
     thead th {
