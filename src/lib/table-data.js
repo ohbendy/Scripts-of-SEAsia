@@ -17,14 +17,20 @@ export function bucket(status) {
 export const sortKey = (row, field) =>
   flat(row[field]).split(";")[0].trim().toLowerCase() || "￿";
 
-/** Renders "label;url" pairs as links, one per line. */
+const anchor = (label, href) =>
+  `<a class="font-semibold underline" href="${href}" target="_blank" rel="noopener">${label}</a>`;
+
+/**
+ * Renders one value per line. A whole value links as "label;url" — only a trailing
+ * ";http(s)://…" counts, so prose keeps its own semicolons — and any "[label](url)"
+ * inside the text links just that phrase.
+ */
 export function renderTextWithLink(text) {
   return (Array.isArray(text) ? text : [text])
     .map((val) => {
-      const [label, href] = String(val ?? "").split(";");
-      return href
-        ? `<a class="font-semibold underline" href="${href}" target="_blank" rel="noopener">${label}</a>`
-        : label;
+      const [, label, href] = String(val ?? "").match(/^(.*?)(?:;(https?:\/\/\S+))?$/s);
+      const inline = label.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, l, u) => anchor(l, u));
+      return href ? anchor(inline, href) : inline;
     })
     .join("<br>");
 }

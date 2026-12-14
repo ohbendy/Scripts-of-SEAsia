@@ -187,8 +187,8 @@
           <td data-label="Links" class="text-balance" class:is-empty={!flat(item.links)}>
             {@html renderTextWithLink(item.links)}
           </td>
-          <td data-label="Notes" class:is-empty={!item.note}>
-            {@html item.note ?? ""}
+          <td data-label="Notes" class:is-empty={!flat(item.note)}>
+            {@html renderTextWithLink(item.note)}
           </td>
         </tr>
       {:else}

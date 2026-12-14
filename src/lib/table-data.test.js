@@ -34,5 +34,15 @@ test("link rendering", () => {
     '<a class="font-semibold underline" href="https://x" target="_blank" rel="noopener">Wikipedia</a><br>Plain'
   );
   assert.equal(renderTextWithLink("Encoded"), "Encoded");
+  // Only a trailing ";http(s)://…" is a url; semicolons inside prose stay prose.
+  assert.equal(
+    renderTextWithLink("Devised around 2012; some adoption;https://y"),
+    '<a class="font-semibold underline" href="https://y" target="_blank" rel="noopener">Devised around 2012; some adoption</a>'
+  );
+  assert.equal(renderTextWithLink("Devised around 2008; no adoption"), "Devised around 2008; no adoption");
+  assert.equal(
+    renderTextWithLink("Devised around 2012; [some adoption](https://y) seen"),
+    'Devised around 2012; <a class="font-semibold underline" href="https://y" target="_blank" rel="noopener">some adoption</a> seen'
+  );
   assert.equal(renderTextWithLink(undefined), "");
 });
