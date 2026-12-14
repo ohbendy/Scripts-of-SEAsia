@@ -616,7 +616,7 @@
     "orthography": "Bunong",
     "languages": "Bunong / Mnong",
     "location": "Cambodia<br>Vietnam",
-    "image": "",
+    "image": "Bunong.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Mnong_language"
@@ -627,7 +627,7 @@
     "orthography": "Tampuan",
     "languages": "Tampuan",
     "location": "Cambodia",
-    "image": "",
+    "image": "Tampuan.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Tampuan_language"
@@ -638,7 +638,7 @@
     "orthography": "Brao",
     "languages": "Brao",
     "location": "Cambodia<br>Laos<br>Vietnam",
-    "image": "",
+    "image": "Brao.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Brao_language"
@@ -649,7 +649,7 @@
     "orthography": "Krung",
     "languages": "Krung (Brao)",
     "location": "Cambodia<br>Laos<br>Vietnam",
-    "image": "",
+    "image": "Krung.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Brao_language"
@@ -660,7 +660,7 @@
     "orthography": "Jarai",
     "languages": "Jarai",
     "location": "Cambodia<br>Vietnam",
-    "image": "",
+    "image": "Jarai.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Jarai_language"
@@ -671,7 +671,7 @@
     "orthography": "Kuy (Kuay)",
     "languages": "Kuy (Kuay)",
     "location": "Cambodia<br>Thailand<br>Laos",
-    "image": "",
+    "image": "Kuay.png",
     "status": "",
     "links": [
       "Wikipedia;https://en.wikipedia.org/wiki/Kuy_language"
@@ -682,7 +682,7 @@
     "orthography": "Pali",
     "languages": "Pali",
     "location": "Cambodia",
-    "image": "",
+    "image": "Pali Khmer.png",
     "status": "",
     "links": ""
   },
@@ -691,7 +691,7 @@
     "orthography": "Sanskrit",
     "languages": "Sanskrit",
     "location": "Cambodia",
-    "image": "",
+    "image": "Sanskrit Khmer.png",
     "status": "",
     "links": ""
   },
