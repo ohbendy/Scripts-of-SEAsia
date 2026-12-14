@@ -1,38 +1,27 @@
 <script>
   let { src, alt = "" } = $props();
 
-  let loaded = $state(false);
-  let isVertical = $state(false);
+  let img = $state();
+  let vertical = $state(false);
 
-  // Re-runs when src changes: rows are reused in place when the list is
-  // filtered or sorted, so this cannot be a one-shot onMount.
+  const measure = () => (vertical = img.naturalHeight > img.naturalWidth);
+
+  // Covers the two cases `onload` misses: an image already complete before
+  // hydration attaches the handler, and a row reused for a different sample.
   $effect(() => {
-    const img = document.createElement("img");
-    let stale = false;
-
-    img.onload = () => {
-      if (stale) return;
-      isVertical = img.width / img.height < 1;
-      loaded = true;
-    };
-    img.onerror = () => {
-      if (!stale) loaded = false;
-    };
-    img.src = src;
-
-    return () => {
-      stale = true;
-      loaded = false;
-    };
+    src;
+    vertical = !!img?.complete && img.naturalWidth > 0 && img.naturalHeight > img.naturalWidth;
   });
 </script>
 
-{#if loaded}
-  {#if isVertical}
-    <figure class="is-vertical">
-      <img class="has-filter" {src} {alt} />
-    </figure>
-  {:else}
-    <img class="has-filter" {src} {alt} />
-  {/if}
-{/if}
+<div class:is-vertical={vertical}>
+  <img
+    bind:this={img}
+    onload={measure}
+    class="has-filter"
+    loading="lazy"
+    decoding="async"
+    {src}
+    {alt}
+  />
+</div>

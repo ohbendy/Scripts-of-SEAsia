@@ -15,7 +15,9 @@
     ignoreLocation: true,
   });
 
-  let searchQuery = $state(new URLSearchParams(location.search).get("q") ?? "");
+  let searchQuery = $state(
+    typeof location === "undefined" ? "" : (new URLSearchParams(location.search).get("q") ?? "")
+  );
   let statusFilter = $state("all");
   let sortState = $state({ field: "", order: 0 });
   let searchInput;
