@@ -1,5 +1,11 @@
+:root {
+  // Fixed so sticky offsets can be pure CSS instead of measured in JS.
+  --nav-h: 3.5rem;
+}
+
 html {
   height: 100%;
+  font-size: clamp(15px, 0.85rem + 0.25vw, 22px);
 }
 
 body {
@@ -48,106 +54,11 @@ p a,
   }
 }
 
-.img-overlay {
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-}
-
-.sticky-header {
-  .table-cell {
-    padding: 0.75rem;
-    box-sizing: border-box;
-    vertical-align: top;
-  }
-
-  .table-cell:first-child {
-    padding-left: 1.5rem;
-  }
-}
-
-#main-table {
-  .table-cell {
-    padding: 0.75rem;
-    box-sizing: border-box;
-    vertical-align: top;
-  }
-
-  .table-cell:first-child {
-    padding-left: 1.5rem;
-  }
-
-  .table-cell:last-child {
-    padding-right: 1.5rem;
-  }
-
-  .table-row-group .table-row .table-cell {
-    border-color: #ccc;
-    border-top: 1px solid #ccc;
-  }
-
-  img {
-    max-width: 16rem;
-    max-height: 5rem;
-  }
-
-  .is-vertical {
-    cursor: zoom-in;
-    margin-bottom: 0;
-    position: relative;
-    overflow: clip;
-    max-width: 4rem;
-    max-height: 6rem;
-
-    img {
-      width: 100%;
-      max-height: 100%;
-      transition: all ease-in-out 100ms;
-      position: relative;
-      z-index: 30;
-    }
-
-    &::after {
-      content: "↓";
-      font-size: 1.2rem;
-      color: #df80ff;
-      display: flex;
-      text-align: center;
-      flex-direction: column;
-      justify-content: end;
-      bottom: 0;
-      z-index: 40;
-      height: 100%;
-      width: 100%;
-      position: absolute;
-      background: -webkit-linear-gradient(bottom, rgba($color: #f8f8f8, $alpha: 1) 10%, rgba(0, 0, 0, 0) 100%);
-    }
-
-    &:hover {
-      &::after {
-        display: none;
-      }
-    }
-  }
-}
-
-.table-header-group {
-  color: #a47f74;
-}
-
-.clearfix:after {
-  content: "";
-  display: table;
-  clear: both;
-}
-
-.no-scrollbar {
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
 nav a {
-  padding: 0.8rem 0.75rem;
-  display: block;
+  padding: 0 0.75rem;
+  display: flex;
+  align-items: center;
+  height: 100%;
   color: #fff;
   text-decoration: none;
 
@@ -160,55 +71,215 @@ nav a {
   }
 }
 
-// Custom Responsive
-html {
-  font-size: 16px;
-}
+.sort-icon {
+  font-size: 0.7em;
+  opacity: 0.25;
 
-.container {
-  max-width: 90%;
-}
-
-@media (min-width: 640px) {
-  html {
-    font-size: 14px;
-  }
-
-  .container {
-    max-width: 88%;
+  &.active {
+    opacity: 1;
+    color: #78350f;
   }
 }
 
-@media (min-width: 768px) {}
+.table-controls {
+  top: var(--nav-h);
+  padding: 0.5rem 1.5rem;
+}
 
+.script-table {
+  width: 100%;
+  // `separate` keeps cell borders painted while cells are position: sticky.
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+
+  th,
+  td {
+    padding: 0.75rem;
+    vertical-align: top;
+    // Long language and location lists wrap rather than widening the column.
+    overflow-wrap: break-word;
+  }
+
+  thead {
+    color: #a47f74;
+
+    th {
+      background: #fcfcfc;
+      font-weight: 700;
+      border-bottom: 4px solid #78350f;
+    }
+  }
+
+  tbody {
+    th,
+    td {
+      border-top: 1px solid #ccc;
+    }
+
+    tr:first-child th,
+    tr:first-child td {
+      border-top: 0;
+    }
+  }
+
+  img {
+    max-width: 100%;
+    max-height: 5rem;
+    cursor: zoom-in;
+  }
+
+  .is-vertical {
+    margin-bottom: 0;
+    position: relative;
+    overflow: clip;
+    max-width: 4rem;
+    max-height: 6rem;
+
+    img {
+      width: 100%;
+      max-height: 100%;
+      position: relative;
+      z-index: 1;
+    }
+
+    // Hints that the sample is cropped and can be opened.
+    &::after {
+      content: "↓";
+      font-size: 1.2rem;
+      color: #df80ff;
+      display: flex;
+      text-align: center;
+      flex-direction: column;
+      justify-content: end;
+      bottom: 0;
+      z-index: 2;
+      height: 100%;
+      width: 100%;
+      position: absolute;
+      pointer-events: none;
+      background: linear-gradient(to top, rgba(248, 248, 248, 1) 10%, rgba(0, 0, 0, 0) 100%);
+    }
+  }
+}
+
+.zoom-dialog {
+  margin: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+
+  img {
+    display: block;
+    max-width: 92vw;
+    max-height: 88dvh;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  }
+}
+
+// Phones and tablets: one card per orthography, no horizontal scrolling.
+@media (max-width: 1023px) {
+  .script-table {
+    display: block;
+
+    colgroup,
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    tr {
+      margin-bottom: 1rem;
+      padding: 0.25rem 0;
+      border: 1px solid #ddd;
+      border-radius: 0.75rem;
+      background: #fcfcfc;
+      overflow: hidden;
+    }
+
+    th,
+    td {
+      display: grid;
+      grid-template-columns: 8rem 1fr;
+      gap: 0.75rem;
+      padding: 0.4rem 0.9rem;
+      border-top: 0 !important;
+
+      &::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: #a47f74;
+      }
+    }
+
+    .is-empty {
+      display: none;
+    }
+
+    .script-cell {
+      font-weight: 700;
+    }
+
+    .is-vertical {
+      max-width: 7rem;
+      max-height: 10rem;
+    }
+  }
+}
+
+// Desktop: the panel is its own scrollport, so the header and the script
+// column stick natively — no cloned header, no JS width syncing.
 @media (min-width: 1024px) {
-  .container {
-    max-width: 77%;
+  .table-panel {
+    overflow: auto;
+    max-height: calc(100dvh - var(--nav-h) - 7rem);
+    border: 3pt solid rgb(235, 227, 224);
+    box-shadow: 0 10px 15px -3px rgb(212 212 216 / 1);
+  }
+
+  .script-table {
+    // Fixed layout + <colgroup> shares: each column's share of the table's
+    // min/max width is its min/max width. Narrower viewports scroll the panel.
+    table-layout: fixed;
+    min-width: 150ch;
+    max-width: 210ch;
+    margin-inline: auto;
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    th[scope="row"] {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: #f8f8f8;
+    }
+
+    thead th:first-child {
+      left: 0;
+      z-index: 3;
+    }
+
+    tr:hover th[scope="row"] {
+      background: #f4f4f5; // matches hover:bg-zinc-100
+    }
+
+    th:first-child,
+    td:first-child {
+      padding-left: 1.5rem;
+    }
+
+    td:last-child {
+      padding-right: 1.5rem;
+    }
   }
 }
-
-@media (min-width: 1280px) {
-  html {
-    font-size: 1rem;
-  }
-}
-
-@media (min-width: 1536px) {}
-
-@media (min-width: 1920px) {
-  .container {
-    max-width: 70%;
-  }
-}
-
-@media (min-width: 2560px) {
-  html {
-    font-size: 22px;
-  }
-
-  .container {
-    max-width: 65%;
-  }
-}
-
-@media (min-width: 3000px) {}

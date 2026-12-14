@@ -1,33 +1,34 @@
 <script>
-  import { onMount } from "svelte";
-
   let { src, alt = "" } = $props();
 
   let loaded = $state(false);
-  let failed = $state(false);
-  let loading = $state(false);
   let isVertical = $state(false);
 
-  onMount(() => {
-    const img = new Image();
-    img.src = src;
-    loading = true;
+  // Re-runs when src changes: rows are reused in place when the list is
+  // filtered or sorted, so this cannot be a one-shot onMount.
+  $effect(() => {
+    const img = document.createElement("img");
+    let stale = false;
 
     img.onload = () => {
-      loading = false;
-      loaded = true;
+      if (stale) return;
       isVertical = img.width / img.height < 1;
+      loaded = true;
     };
-
     img.onerror = () => {
-      loading = false;
-      failed = true;
+      if (!stale) loaded = false;
+    };
+    img.src = src;
+
+    return () => {
+      stale = true;
+      loaded = false;
     };
   });
 </script>
 
 {#if loaded}
-  {#if isVertical }
+  {#if isVertical}
     <figure class="is-vertical">
       <img class="has-filter" {src} {alt} />
     </figure>

@@ -1,475 +1,215 @@
 <script>
-  import { onMount } from "svelte";
   import data from "../data.json";
   import Fuse from "fuse.js";
   import Image from "./Image.svelte";
   import config from "../site.config";
-  import sortBy from "lodash/sortBy";
-  import reverse from "lodash/reverse";
   import SortingOrderIcon from "./SortingOrderIcon.svelte";
-  import imagesLoaded from "imagesloaded";
+  import { flat, bucket, sortKey, renderTextWithLink } from "../lib/table-data.js";
 
-  /**
-   * @type {HTMLElement}
-   */
-  let header;
+  const rows = data.map((r) => ({ ...r, bucket: bucket(r.status) }));
 
-  /**
-   * @type {HTMLElement}
-   */
-  let body;
-
-  let _data = $state([]);
-  let filteredData = $state([]);
-  let searchQuery = $state("");
-  let bodyHeight = $state(0);
-
-  let tableWrapper;
-  let overlayImage;
-  let duplicateHeader;
-  let searchInput;
-  let searchBox;
-
-  let statistics = $state({});
-
-  /**
-   * @type {HTMLElement}
-   */
-  let searchbar;
-  let offsetY = 0;
-  let offsetLeft = $state(0);
-
-  let sortState = $state({
-    field: "",
-    order: 0,
-  });
-
-  const options = {
-    keys: [
-      {
-        name: "script",
-        weight: 2,
-      },
-      "orthography",
-      "languages",
-      "location",
-      "status",
-    ],
+  const fuse = new Fuse(rows, {
+    keys: [{ name: "script", weight: 2 }, "orthography", "languages", "location", "status", "note"],
     shouldSort: false,
     threshold: 0.12,
     ignoreLocation: true,
+  });
+
+  let searchQuery = $state(new URLSearchParams(location.search).get("q") ?? "");
+  let statusFilter = $state("all");
+  let sortState = $state({ field: "", order: 0 });
+  let searchInput;
+  let zoom = $state(null);
+  let zoomDialog;
+
+  const filteredData = $derived.by(() => {
+    let out = searchQuery.trim() ? fuse.search(searchQuery).map((r) => r.item) : rows;
+    if (statusFilter !== "all") out = out.filter((r) => r.bucket === statusFilter);
+    if (sortState.field) {
+      const f = sortState.field;
+      out = out.toSorted((a, b) =>
+        sortKey(a, f).localeCompare(sortKey(b, f), undefined, { numeric: true })
+      );
+      if (sortState.order === 2) out.reverse();
+    }
+    return out;
+  });
+
+  const statistics = {
+    scripts: new Set(data.map((r) => r.script)).size,
+    orthographies: data.length,
   };
-  const fuse = new Fuse(data, options);
 
-  const ro = new ResizeObserver((entries) => {
-    const elem = entries[0];
-    const cr = elem.contentRect;
-    bodyHeight = cr.height;
-
-    if (searchbar) {
-      offsetLeft = searchbar.getBoundingClientRect().x;
-    }
-  });
-
-  function performSearch() {
-    filteredData = searchQuery == "" ? _data : fuse.search(searchQuery);
-
-    // Reset the sort state for now.
-    sortState = {
-      field: "",
-      order: 0,
-    };
-  }
-
-  function performSort(key) {
-    if (sortState.field && sortState.field == key) {
-      switch (sortState.order) {
-        case 0:
-          sortState.order = 1; // ascender
-          filteredData = sortBy(filteredData, ["item." + key]);
-          break;
-        case 1:
-          sortState.order = 2; // descender
-          filteredData = reverse(filteredData);
-          break;
-        case 2:
-          sortState.order = 0; // no sorting
-          sortState.field = "";
-          performSearch();
-          break;
-      }
-    } else {
-      sortState.field = key;
-      sortState.order = 1;
-      filteredData = sortBy(filteredData, ["item." + key]);
-    }
-  }
-
-  /**
-   * @param {string} text
-   */
-  function renderTextWithLink(text) {
-    let newText = [];
-
-    if (!Array.isArray(text)) {
-      text = [text];
-    }
-
-    text.forEach((val) => {
-      var split = val.split(";");
-      if (split.length == 2) {
-        newText.push(
-          `<a class="font-semibold underline" href="${split[1]}" target="_blank">${split[0]}</a>`
-        );
-      } else {
-        newText.push(split[0]);
-      }
-    });
-
-    return newText.join("<br>");
-  }
-
-  function toggleScrollTopButton() {
-    const scrolltop = document.getElementById("scrolltop");
-    scrolltop.classList.toggle("opacity-0");
-    scrolltop.classList.toggle("opacity-100");
-    scrolltop.classList.toggle("rotate-180");
-    scrolltop.classList.toggle("rotate-0");
-  }
-
-  function syncHeaderCellWidths(sourceRow, targetHeader) {
-    Array.from(sourceRow.children).forEach((child, index) => {
-      const cell = targetHeader.children[0].children[index];
-      cell.style.verticalAlign = "middle";
-      cell.style.width = `${child.getBoundingClientRect().width}px`;
-    });
-  }
-
-  onMount(() => {
-    _data = data.map((value, _) => {
-      return {
-        item: value,
-      };
-    });
-
-    var _groupScript = Object.groupBy(data, ({script}) => script)
-
-    statistics = {
-      scripts: Object.keys(_groupScript).length,
-      orthographies: _data.length
-    }
-
-    performSearch();
-    ro.observe(body);
-
-    offsetY = document.getElementById("main-nav").offsetHeight;
-
-    tableWrapper.addEventListener("scroll", (event) => {
-      const target = event.target;
-      if (duplicateHeader) {
-        duplicateHeader.style.left = `${offsetLeft - target.scrollLeft + 4}px`;
-      }
-    });
-
-    searchbar.style.minHeight = `${searchBox.clientHeight}px`;
-    searchbar.appendChild(searchBox);
-
-    document
-      .getElementById("main-table")
-      .addEventListener("mouseover", (event) => {
-        /**
-         * @type {HTMLImageElement}
-         */
-        const target = event.target;
-        if (
-          target.tagName == "IMG" &&
-          target.parentElement.classList.contains("is-vertical")
-        ) {
-          overlayImage = document.createElement("img");
-          overlayImage.classList =
-            "img-overlay has-filter absolute shadow-lg shadow-zinc-300";
-          overlayImage.src = target.src;
-          overlayImage.style.width = `${target.getBoundingClientRect().width}px`;
-          overlayImage.style.left = `${target.getBoundingClientRect().x}px`;
-          overlayImage.style.top = `${window.scrollY + target.getBoundingClientRect().y}px`;
-          overlayImage.style.zIndex = 40;
-
-          document.body.appendChild(overlayImage);
-
-          const offset =
-            overlayImage.getBoundingClientRect().top +
-            target.height -
-            window.innerHeight;
-          const outViewport = offset > 1;
-
-          if (outViewport) {
-            overlayImage.style.transform = `translateY(-${offset + 25}px)`;
-          }
-        }
-      });
-
-    document.body.addEventListener("mouseout", (event) => {
-      const target = event.target;
-      if (target.tagName == "IMG" && target.classList.contains("img-overlay")) {
-        const overlays = document.querySelectorAll(".img-overlay");
-        overlayImage = null;
-        overlays.forEach((elem) => {
-          elem.remove();
-        });
-      }
-    });
-
-    document.addEventListener("keydown", (event) => {
-      // Check for Ctrl + K on Windows/Linux and Cmd + K on macOS
-      const isCtrlOrCmd = event.ctrlKey || event.metaKey;
-
-      // Check if the "K" key is pressed
-      if (isCtrlOrCmd && event.key.toLowerCase() === "k") {
-        event.preventDefault(); // Prevent the default action (e.g., opening links)
-
-        // Focus on the input field
-        if (searchInput) {
-          searchInput.focus();
-        }
-      }
-
-      if (event.key === "Escape") {
-        if (searchInput && document.activeElement === searchInput) {
-          if (searchQuery == "") {
-            searchInput.blur();
-          }
-
-          searchQuery = "";
-        }
-      }
-    });
-
-    window.addEventListener("resize", () => {
-      if (duplicateHeader) {
-        const row = header.children[0];
-        duplicateHeader.style.top = `${offsetY}px`;
-        duplicateHeader.style.left = `${offsetLeft - tableWrapper.scrollLeft + 4}px`;
-        duplicateHeader.style.width = `${row.getBoundingClientRect().width}px`;
-        syncHeaderCellWidths(row, duplicateHeader);
-      }
-    });
-
-    window.addEventListener("scroll", () => {
-      const cr = header.getBoundingClientRect();
-
-      if (cr.top < offsetY && !duplicateHeader) {
-        document.querySelector("#main-nav .nav").appendChild(searchBox);
-
-        const row = header.children[0];
-        duplicateHeader = header.cloneNode(true);
-        duplicateHeader.classList =
-          "sticky-header table-header-group bg-[#fcfcfc] fixed";
-        duplicateHeader.style.top = `${offsetY}px`;
-        duplicateHeader.style.left = `${offsetLeft - tableWrapper.scrollLeft + 4}px`;
-        duplicateHeader.style.width = `${row.getBoundingClientRect().width}px`;
-        duplicateHeader.style.zIndex = 90;
-
-        duplicateHeader.children[0].style.height = `${row.getBoundingClientRect().height}px`;
-
-        syncHeaderCellWidths(row, duplicateHeader);
-
-        document.body.appendChild(duplicateHeader);
-        toggleScrollTopButton();
-      } else {
-        if (duplicateHeader && cr.top > offsetY) {
-          duplicateHeader.remove();
-          duplicateHeader = null;
-
-          searchbar.appendChild(searchBox);
-          toggleScrollTopButton();
-        }
-      }
-    });
-  });
-
-  // Effect for afterUpdate behavior - runs after DOM updates
   $effect(() => {
-    // Track filteredData to run when it changes
-    filteredData;
-
-    if (
-      typeof document !== "undefined" &&
-      document.getElementById("table-body")
-    ) {
-      const imgLoad = imagesLoaded("#table-body");
-
-      imgLoad.on("done", () => {
-        if (!tableWrapper) return;
-
-        const innerTableScroll = tableWrapper.children[0];
-        const scrollPosition =
-          innerTableScroll.offsetLeft -
-          tableWrapper.clientWidth / 2 +
-          innerTableScroll.offsetWidth / 2;
-
-        if (innerTableScroll.offsetWidth < document.body.clientWidth) {
-          tableWrapper.style.overflowX = "hidden";
-        } else {
-          tableWrapper.style.overflowX = "";
-        }
-
-        if (document.body.clientWidth <= 1024) {
-          tableWrapper.scrollLeft = 0;
-        } else {
-          tableWrapper.scrollLeft = scrollPosition;
-        }
-
-        if (header && duplicateHeader) {
-          syncHeaderCellWidths(header.children[0], duplicateHeader);
-        }
-      });
-    }
+    const url = new URL(location.href);
+    searchQuery ? url.searchParams.set("q", searchQuery) : url.searchParams.delete("q");
+    history.replaceState(null, "", url);
   });
 
-  // Reactive effect for search - use guard to avoid infinite loops
-  let previousSearchQuery = "";
-  $effect(() => {
-    const currentQuery = searchQuery;
-    if (currentQuery !== previousSearchQuery) {
-      previousSearchQuery = currentQuery;
-      // Only run search if _data is initialized
-      if (_data.length > 0) {
-        filteredData = currentQuery === "" ? _data : fuse.search(currentQuery);
-        sortState = { field: "", order: 0 };
-      }
+  function performSort(field) {
+    const order = sortState.field === field ? (sortState.order + 1) % 3 : 1;
+    sortState = { field: order === 0 ? "" : field, order };
+  }
+
+  function onKeydown(event) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      searchInput?.focus();
     }
-  });
+    if (event.key === "Escape" && document.activeElement === searchInput) {
+      if (searchQuery === "") searchInput.blur();
+      searchQuery = "";
+    }
+  }
+
+  /** Delegated: any script sample opens full size, on touch as well as hover. */
+  function onTableClick(event) {
+    const img = event.target.closest("img");
+    if (!img) return;
+    zoom = { src: img.src, alt: img.alt };
+    zoomDialog.showModal();
+  }
+
+  // Width is a share of the table; the table's own min/max width in `ch`
+  // turns each share into a min/max column width. Shares total 100.
+  const columns = [
+    { field: "script", label: "Script", width: "9%" },
+    { field: "orthography", label: "Orthography", width: "12%" },
+    { field: "languages", label: "Languages", width: "17%" },
+    { field: "location", label: "Location", width: "11%" },
+    { field: null, label: "Image", width: "16%" },
+    { field: "status", label: "Unicode Status", width: "13%" },
+    { field: "links", label: "Links", width: "8%" },
+    { field: null, label: "Notes", width: "14%" },
+  ];
 </script>
 
-<section
-  bind:this={searchbar}
-  class="flex flex-row gap-4 items-center my-8"
-></section>
+<svelte:window onkeydown={onKeydown} />
 
-<section class="pb-10" style="height: {bodyHeight}px">
-  <div
-    bind:this={tableWrapper}
-    id="table-wrapper"
-    class="overflow-x-scroll absolute left-0 no-scrollbar w-full"
-    style="padding: 0 {offsetLeft}px;"
+<section class="table-controls sticky z-30 flex flex-wrap items-center gap-x-4 gap-y-2 py-4 bg-[#f8f8f8]">
+  <label class="font-semibold" for="search-input">Search:</label>
+  <input
+    bind:value={searchQuery}
+    bind:this={searchInput}
+    autocomplete="off"
+    type="search"
+    id="search-input"
+    placeholder="(Cmd/Ctrl + K)"
+    class="text-black bg-gray-50 border border-gray-500 rounded-md focus:ring-blue-500 focus:border-blue-500 w-full sm:w-64 py-1 px-2"
+  />
+
+  <label class="font-semibold" for="status-filter">Unicode:</label>
+  <select
+    bind:value={statusFilter}
+    id="status-filter"
+    class="text-black bg-gray-50 border border-gray-500 rounded-md focus:ring-blue-500 focus:border-blue-500 py-1 px-2"
   >
-    <div
-      class="min-w-full w-fit border-[3pt] border-[rgb(235,227,224)] shadow-lg shadow-zinc-300 mb-10"
-    >
-      <div
-        bind:this={body}
-        id="main-table"
-        class="table bg-[#f8f8f8] w-full border-collapse"
-      >
-        <div
-          bind:this={header}
-          class="table-header-group bg-[#fcfcfc] z-50 sticky mt-10"
-        >
-          <div
-            class="table-row font-bold [&>.table-cell]:border-b-4 [&>.table-cell]:border-b-amber-900"
-          >
-            <div class="table-cell text-nowrap">Script</div>
-            <div class="table-cell text-nowrap">
-              <button onclick={() => performSort("orthography")}>
-                <span class="underline decoration-dotted">Orthography</span>
-                <SortingOrderIcon {sortState} field="orthography" />
-              </button>
-            </div>
-            <div class="table-cell text-nowrap">
-              <button onclick={() => performSort("languages")}>
-                <span class="underline decoration-dotted">Languages</span>
-                <SortingOrderIcon {sortState} field="languages" />
-              </button>
-            </div>
-            <div class="table-cell text-nowrap">
-              <button onclick={() => performSort("location")}>
-                <span class="underline decoration-dotted">Location</span>
-                <SortingOrderIcon {sortState} field="location" />
-              </button>
-            </div>
-            <div class="table-cell text-nowrap">Image</div>
-            <div class="table-cell text-nowrap">
-              <button onclick={() => performSort("status")}>
-                <span class="underline decoration-dotted">Unicode Status</span>
-                <SortingOrderIcon {sortState} field="status" />
-              </button>
-            </div>
-            <div class="table-cell text-nowrap">
-              <button onclick={() => performSort("links")}>
-                <span class="underline decoration-dotted">Links</span>
-                <SortingOrderIcon {sortState} field="links" />
-              </button>
-            </div>
-            <div class="table-cell text-nowrap">Notes</div>
-          </div>
-        </div>
+    <option value="all">All</option>
+    <option value="encoded">Encoded</option>
+    <option value="partial">Not fully encoded</option>
+    <option value="unknown">Status unknown</option>
+  </select>
 
-        <div
-          id="table-body"
-          class="table-row-group [&>.table-row:last-child>.table-cell]:!border-b-0"
-        >
-          {#each filteredData as { item }, index}
-            <div class="table-row group hover:bg-zinc-100">
-              {#if index == 0 || filteredData[index - 1].item.script != item.script}
-                <div
-                  class="table-cell script-cell font-bold relative min-w-[10ch]"
-                >
-                  <span>{@html item.script}</span>
-                </div>
-              {:else}
-                <div
-                  class="table-cell script-cell font-bold !border-t-0 relative min-w-[10ch]"
-                >
-                  <span class="select-none opacity-0 group-hover:opacity-30"
-                    >{@html item.script}</span
-                  >
-                </div>
-              {/if}
-
-              {#if index == 0 || filteredData[index - 1].item.orthography != item.orthography || item.orthography == ""}
-                <div class="table-cell script-cell !border-b-0 relative">
-                  <span>{@html item.orthography}</span>
-                </div>
-              {:else}
-                <div class="table-cell script-cell relative !border-t-0">
-                  <span class="select-none opacity-0 group-hover:opacity-30"
-                    >{@html item.orthography}</span
-                  >
-                </div>
-              {/if}
-
-              <div class="table-cell">
-                {@html item.languages}
-              </div>
-              <div class="table-cell">
-                {@html item.location}
-              </div>
-              <div class="table-cell">
-                {#key item.image}
-                  {#if item.image}
-                    <Image
-                      src={config.base + "/images/" + item.image}
-                      alt={item.script + "-" + item.orthography}
-                    />
-                  {/if}
-                {/key}
-              </div>
-              <div class="table-cell">
-                {@html renderTextWithLink(item.status)}
-              </div>
-              <div class="table-cell text-balance">
-                {@html renderTextWithLink(item.links)}
-              </div>
-              <div class="table-cell text-balance min-w-[24ch]">
-                {@html item.note || "&nbsp;"}
-              </div>
-            </div>
-          {/each}
-        </div>
-      </div>
-    </div>
-  </div>
+  <output class="text-sm text-gray-600" aria-live="polite">
+    {filteredData.length} of {statistics.orthographies}
+  </output>
 </section>
+
+<div class="table-panel mb-10">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <table class="script-table bg-[#f8f8f8]" onclick={onTableClick}>
+    <colgroup>
+      {#each columns as { width }}
+        <col style="width: {width}" />
+      {/each}
+    </colgroup>
+    <thead>
+      <tr>
+        {#each columns as { field, label }}
+          <th
+            scope="col"
+            aria-sort={sortState.field !== field
+              ? "none"
+              : sortState.order === 2
+                ? "descending"
+                : "ascending"}
+          >
+            {#if field}
+              <button onclick={() => performSort(field)}>
+                <span class="underline decoration-dotted">{label}</span>
+                <SortingOrderIcon {sortState} {field} />
+              </button>
+            {:else}
+              {label}
+            {/if}
+          </th>
+        {/each}
+      </tr>
+    </thead>
+
+    <tbody>
+      {#each filteredData as item, index}
+        {@const prev = filteredData[index - 1]}
+        <tr class="group hover:bg-zinc-100">
+          <th scope="row" data-label="Script" class="script-cell font-bold">
+            {#if !prev || prev.script !== item.script}
+              <span>{@html item.script}</span>
+            {:else}
+              <span class="select-none opacity-0 group-hover:opacity-30 max-lg:!opacity-100"
+                >{@html item.script}</span
+              >
+            {/if}
+          </th>
+          <td data-label="Orthography" class="script-cell">
+            {#if !prev || prev.orthography !== item.orthography || item.orthography === ""}
+              <span>{@html item.orthography}</span>
+            {:else}
+              <span class="select-none opacity-0 group-hover:opacity-30 max-lg:!opacity-100"
+                >{@html item.orthography}</span
+              >
+            {/if}
+          </td>
+          <td data-label="Languages">{@html item.languages}</td>
+          <td data-label="Location">{@html item.location}</td>
+          <td data-label="Image" class:is-empty={!item.image}>
+            {#if item.image}
+              <Image
+                src={config.base + "/images/" + item.image}
+                alt={item.script + " – " + item.orthography}
+              />
+            {/if}
+          </td>
+          <td data-label="Unicode Status" class:is-empty={!flat(item.status)}>
+            {@html renderTextWithLink(item.status)}
+          </td>
+          <td data-label="Links" class="text-balance" class:is-empty={!flat(item.links)}>
+            {@html renderTextWithLink(item.links)}
+          </td>
+          <td data-label="Notes" class:is-empty={!item.note}>
+            {@html item.note ?? ""}
+          </td>
+        </tr>
+      {:else}
+        <tr>
+          <td colspan={columns.length} class="text-center py-10 text-gray-600">
+            No orthographies match “{searchQuery}”.
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
+
+<dialog
+  bind:this={zoomDialog}
+  class="zoom-dialog backdrop:bg-black/60"
+  onclick={() => zoomDialog.close()}
+  onclose={() => (zoom = null)}
+>
+  {#if zoom}
+    <img src={zoom.src} alt={zoom.alt} />
+  {/if}
+</dialog>
 
 <p class="text-center text-sm text-gray-600 mt-12 mb-8">
   {statistics.scripts} scripts, {statistics.orthographies} orthographies currently listed.
@@ -483,19 +223,3 @@
     Please click here to submit any script that we've missed.
   </a>
 </p>
-
-<div bind:this={searchBox}>
-  <div class="flex flex-row gap-4 rounded-lg items-center">
-    <label for="base-input" class="block font-semibold">Search:</label>
-    <input
-      bind:value={searchQuery}
-      bind:this={searchInput}
-      autocomplete="off"
-      type="text"
-      id="base-input"
-      placeholder="(Cmd/Ctrl + K)"
-      class="text-black bg-gray-50 border border-gray-500 rounded-md focus:ring-blue-500 focus:border-blue-500 block max-w-64 py-1 px-2"
-    />
-  </div>
-</div>
-
